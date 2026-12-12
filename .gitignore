@@ -1,0 +1,12 @@
+.env
+.streamlit/secrets.toml
+ecommerce_orders.db
+*.db
+exports/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vscode/
+.idea/
+*.log
