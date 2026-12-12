@@ -225,6 +225,8 @@ REPORT_SYSTEM = """你是电商数据分析师，负责把已计算好的指标�
 2. 不得虚构销量排名、行业对比、认证、预测和平台数据。
 3. 结论必须能对应到具体数字，不要写"整体表现良好"这类空话。
 4. 建议要可执行，落到品类、用户、复购、趋势上。
+5. 涉及占比、环比、同比等比较关系时，必须写出具体百分比或倍数（例如"占全周期的 30.5%"），
+   禁止用"比重较高""明显提升""增长显著"这类没有数字的模糊表述。
 """
 
 REPORT_USER = """请基于下面的数据写一份中文数据分析报告，使用 Markdown 格式。
@@ -282,7 +284,9 @@ def generate_report_with_llm(data: dict, llm=None) -> tuple[str, str]:
         "end": data["range"]["end"],
         "summary": (
             f"当期订单 {data['period']['orders']} 单（已支付 {data['period']['paid_orders']}），"
-            f"当期已支付销售额 {data['period']['sales']:.2f} 元；"
+            f"当期已支付销售额 {data['period']['sales']:.2f} 元，"
+            f"占全周期已支付销售额（{data['summary']['sales']:.2f} 元）的 "
+            f"{(data['period']['sales'] / data['summary']['sales'] * 100 if data['summary']['sales'] else 0):.1f}%；"
             f"全周期订单 {data['summary']['orders']} 单，已支付销售额 {data['summary']['sales']:.2f} 元；"
             f"库内用户 {data['summary']['users']} 位、商品 {data['summary']['products']} 个"
         ),
@@ -315,3 +319,4 @@ def generate_report(data: dict, use_llm: bool = True) -> tuple[str, str]:
     except Exception as exc:
         note = f"（大模型调用失败，已改用规则模板生成：{type(exc).__name__}）"
         return render_report_markdown(data) + f"\n\n{note}", "规则模板（回退）"
+#（注：内容由AI生成）

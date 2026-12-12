@@ -17,8 +17,24 @@ from docx.shared import Cm, Pt
 
 CJK_FONT_CANDIDATES = [
     "Microsoft YaHei", "SimHei", "PingFang SC", "Hiragino Sans GB",
-    "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Zen Hei", "Arial Unicode MS",
+    "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans CJK JP", "Noto Serif CJK SC",
+    "WenQuanYi Zen Hei", "WenQuanYi Micro Hei", "Droid Sans Fallback", "Arial Unicode MS",
 ]
+
+# 字体文件名里出现这些片段，基本可以认定支持中文
+CJK_FILENAME_HINTS = (
+    "notosanscjk", "notoserifcjk", "sourcehansans", "sourcehanserif",
+    "wqy", "msyh", "simhei", "simsun", "droidsansfallback", "arialuni",
+)
+
+# 常见字体目录（覆盖 Debian/Ubuntu、Windows、macOS、conda 环境）
+CJK_FONT_DIRS = (
+    "/usr/share/fonts", "/usr/local/share/fonts", "/usr/share/fonts/opentype",
+    "~/.fonts", "~/.local/share/fonts",
+    "/System/Library/Fonts", "/Library/Fonts",
+    "C:/Windows/Fonts",
+    "/opt/conda/fonts", "/usr/share/fonts/truetype/noto",
+)
 
 
 def _setup_chinese_font(document: Document) -> None:
@@ -31,24 +47,46 @@ def _setup_chinese_font(document: Document) -> None:
 
 
 def _cjk_font_path() -> str | None:
-    """在系统中查找可用中文字体，找不到则返回 None。"""
+    """查找可用中文字体，找不到返回 None。
+
+    两层策略：先按字体名匹配（本地 Windows/macOS 常见），
+    再直接扫字体目录按文件名特征匹配（云端 Linux 的 .ttc 合集、字体缓存未更新时兜底）。
+    """
     try:
         from matplotlib import font_manager
     except Exception:
         return None
+
     available = {font.name for font in font_manager.fontManager.ttflist}
     for name in CJK_FONT_CANDIDATES:
         if name in available:
-            return font_manager.findfont(name, fallback_to_default=False)
+            try:
+                return font_manager.findfont(name, fallback_to_default=False)
+            except Exception:
+                continue
+
+    for directory in CJK_FONT_DIRS:
+        root = Path(directory).expanduser()
+        if not root.exists():
+            continue
+        try:
+            for path in root.rglob("*"):
+                if path.suffix.lower() not in {".ttf", ".ttc", ".otf"}:
+                    continue
+                if any(hint in path.name.lower() for hint in CJK_FILENAME_HINTS):
+                    return str(path)
+        except Exception:
+            continue
     return None
 
 
 def make_trend_chart(data: dict) -> bytes | None:
-    """生成月度销售额趋势图，返回 PNG 字节；缺少中文字体时返回 None。"""
+    """生成月度销售额趋势图，返回 PNG 字节。
+
+    有中文字体时用中文标签；系统中没有中文字体时自动改成英文标签，
+    保证图形本身始终能生成并插入报告，不会因为缺字体整张图丢失。
+    """
     if not data.get("trend_rows") or len(data["trend_rows"]) < 2:
-        return None
-    font_path = _cjk_font_path()
-    if not font_path:
         return None
 
     import matplotlib
@@ -56,8 +94,16 @@ def make_trend_chart(data: dict) -> bytes | None:
     import matplotlib.pyplot as plt
     from matplotlib import font_manager
 
-    font_manager.fontManager.addfont(font_path)
-    plt.rcParams["font.family"] = font_manager.FontProperties(fname=font_path).get_name()
+    font_path = _cjk_font_path()
+    title = "月度销售额趋势（元）"
+    if font_path:
+        try:
+            font_manager.fontManager.addfont(font_path)
+            plt.rcParams["font.family"] = font_manager.FontProperties(fname=font_path).get_name()
+        except Exception:
+            font_path = None
+    if not font_path:
+        title = "Monthly Sales (CNY)"
     plt.rcParams["axes.unicode_minus"] = False
 
     months = [row[0] for row in data["trend_rows"]]
@@ -68,7 +114,7 @@ def make_trend_chart(data: dict) -> bytes | None:
     for x, y in zip(months, sales):
         axis.annotate(f"{y:,.0f}", (x, y), textcoords="offset points", xytext=(0, 8),
                       ha="center", fontsize=8)
-    axis.set_title("月度销售额趋势（元）", fontsize=11)
+    axis.set_title(title, fontsize=11)
     axis.grid(True, linestyle="--", alpha=0.4)
     axis.spines["top"].set_visible(False)
     axis.spines["right"].set_visible(False)
@@ -173,3 +219,4 @@ def export_filename(month: str = "") -> str:
     """生成导出文件名，例如 电商订单数据分析报告_2026-11.docx"""
     stamp = month or "全部月份"
     return f"电商订单数据分析报告_{stamp}.docx"
+#（注：内容由AI生成）
