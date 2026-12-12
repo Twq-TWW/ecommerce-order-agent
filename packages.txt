@@ -1,0 +1,4 @@
+# Streamlit Cloud 部署时自动安装的系统依赖（apt 包）。
+# fonts-noto-cjk：中文字体，供报告导出的月度趋势图绘制中文标签使用。
+# 不装的话 Linux 上没有中文字体，趋势图会因缺字被跳过（报告正文不受影响）。
+fonts-noto-cjk
